@@ -4,6 +4,7 @@ from optimal_morphology_rl.envs.modular_environment import ModularEnvironment
 
 # Import task packages so their reward/termination decorators register.
 from optimal_morphology_rl.envs import adapt_cube
+from optimal_morphology_rl.envs import adapt_cube_motor
 from optimal_morphology_rl.envs import adapt_finger
 from optimal_morphology_rl.envs import adapt_force
 from optimal_morphology_rl.envs import adapt_force_moving

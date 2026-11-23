@@ -25,7 +25,8 @@ _SIGNALS = {"pos": 3, "rot": 6, "lin_vel": 3, "ang_vel": 3}
 
 @register_observation("object_state")
 class ObjectStateObservation(ObservationBaseModule):
-    """Object pose and velocity expressed in the robot base frame.
+    """Object pose and velocity expressed in the robot base frame (``frame: robot``, default) or in the world
+    (environment) frame (``frame: world``).
 
     ``signals`` (optional, default all) selects and orders the parts: ``pos`` (m), ``rot`` (6D rotation),
     ``lin_vel`` (m/s), ``ang_vel`` (rad/s).
@@ -34,6 +35,7 @@ class ObjectStateObservation(ObservationBaseModule):
 
         object_state:
           signals: [rot, lin_vel, ang_vel]
+          frame: robot  # or world
     """
 
     def __init__(self, config: dict[str, Any] | None = None):
@@ -42,6 +44,9 @@ class ObjectStateObservation(ObservationBaseModule):
         unknown = [s for s in self.signals if s not in _SIGNALS]
         if unknown or not self.signals:
             raise RuntimeError(f"object_state observation: 'signals' must be a non-empty subset of {list(_SIGNALS)}, got {self.signals}.")
+        self.frame = str(self.config.get("frame", "robot"))
+        if self.frame not in ("robot", "world"):
+            raise RuntimeError(f"object_state observation: 'frame' must be robot or world, got {self.frame!r}.")
 
     def get_obs_dim(self, env: Any) -> int:
         return sum(_SIGNALS[s] for s in self.signals)
@@ -54,6 +59,15 @@ class ObjectStateObservation(ObservationBaseModule):
                 "object_state observation: no kinematic sensor for the reward object. "
                 "Ensure create_kinematic_sensor is listed."
             )
+        if self.frame == "world":
+            parts = {
+                "pos": lambda: sensor.pos_in_world,
+                "rot": lambda: _quaternion_to_6d_jit(sensor.quat_sensor_to_world),
+                "lin_vel": lambda: sensor.linear_velocity_world,
+                "ang_vel": lambda: sensor.angular_velocity_world,
+            }
+            out[:] = torch.cat([parts[s]() for s in self.signals], dim=-1)
+            return
         parts = {
             "pos": lambda: sensor.pos_in_robot,
             "rot": lambda: _quaternion_to_6d_jit(sensor.quat_sensor_to_robot),

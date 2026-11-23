@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import xml.etree.ElementTree as ET
 from typing import Any
@@ -72,13 +73,69 @@ def _frame_chain(vsim_path: str, frame: str, sim_links: list[str]) -> tuple[str,
     return link, chain
 
 
+def right_angle_quaternions() -> torch.Tensor:
+    """The 24 proper rotations of a cube (every axis onto a signed axis, det +1) as ``[x, y, z, w]``, ``(24, 4)``."""
+    quats = []
+    for perm in itertools.permutations(range(3)):
+        for signs in itertools.product((1.0, -1.0), repeat=3):
+            m = torch.zeros(3, 3, dtype=torch.float64)
+            for row, (col, sign) in enumerate(zip(perm, signs)):
+                m[row, col] = sign
+            if torch.linalg.det(m) < 0:
+                continue
+            quats.append(_matrix_to_quat(m))
+    return torch.stack(quats).float()
+
+
+def adjacent_face_quaternions() -> torch.Tensor:
+    """The 4 quarter turns about the x and y axes (+-90 deg each) as ``[x, y, z, w]``, ``(4, 4)``: from the identity
+    they roll the cube onto an adjacent face (the face that was on a side ends up on top)."""
+    h = 0.5**0.5
+    return torch.tensor([[h, 0.0, 0.0, h], [-h, 0.0, 0.0, h], [0.0, h, 0.0, h], [0.0, -h, 0.0, h]])
+
+
+def z_axis_quaternions() -> torch.Tensor:
+    """6 rotations that point the cube's z axis along each signed world axis, as ``[x, y, z, w]``, ``(6, 4)``: the
+    identity (+z), 180 deg about x (-z), -+90 deg about x (+-y) and +-90 deg about y (+-x). Only the direction of the
+    cube's z axis is meant to matter (pair with cube_motor_orientation_reward ``axis: z``)."""
+    h = 0.5**0.5
+    return torch.tensor(
+        [[0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], [-h, 0.0, 0.0, h], [h, 0.0, 0.0, h], [0.0, h, 0.0, h], [0.0, -h, 0.0, h]]
+    )
+
+
+def _matrix_to_quat(m: torch.Tensor) -> torch.Tensor:
+    """Rotation matrix to a unit ``[x, y, z, w]`` quaternion (w >= 0)."""
+    trace = m[0, 0] + m[1, 1] + m[2, 2]
+    if trace > 0:
+        s = 2.0 * torch.sqrt(trace + 1.0)
+        q = [(m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s, 0.25 * s]
+    else:
+        i = int(torch.argmax(torch.diagonal(m)))
+        j, k = (i + 1) % 3, (i + 2) % 3
+        s = 2.0 * torch.sqrt(1.0 + m[i, i] - m[j, j] - m[k, k])
+        q = [0.0, 0.0, 0.0, (m[k, j] - m[j, k]) / s]
+        q[i] = 0.25 * s
+        q[j] = (m[j, i] + m[i, j]) / s
+        q[k] = (m[k, i] + m[i, k]) / s
+    q = torch.tensor([float(x) for x in q], dtype=torch.float64)
+    q = q / q.norm()
+    return -q if q[3] < 0 else q
+
+
+GOAL_TABLES = {"right_angles": right_angle_quaternions, "adjacent_faces": adjacent_face_quaternions, "z_axes": z_axis_quaternions}
+
+
 class _GoalType:
     """One goal type. Holds state for all envs but only writes the envs in the masks it is given.
 
     Type config (shared ``goal_pose`` keys merged with the type's block under ``types``)::
 
         goal_position: {x: [lo, hi], y: [lo, hi], z: [lo, hi]}
-        goal_orientation: "random"  # or a fixed [x, y, z, w] quaternion
+        goal_orientation: "random"  # or "right_angles" (one of the 24 right-angle cube rotations, uniformly),
+                                    # "adjacent_faces" (one of the 4 +-90 deg turns about x / y, uniformly),
+                                    # "z_axes" (the cube's z axis along one of the 6 signed world axes), or a
+                                    # fixed [x, y, z, w] quaternion
         frame: Pinky_Abd            # optional, see below
 
     Goals are sampled in the goal frame and written as is to ``container.goal_position_in_goal_frame``
@@ -146,6 +203,9 @@ class _GoalType:
         num = int(mask.sum().item())
         if self.goal_orientation == "random":
             quat = random_uniform_quaternion(num, device=mask.device, dtype=torch.float32)
+        elif isinstance(self.goal_orientation, str) and self.goal_orientation in GOAL_TABLES:
+            table = GOAL_TABLES[self.goal_orientation]().to(mask.device)
+            quat = table[torch.randint(len(table), (num,), device=mask.device)]
         else:
             quat = torch.tensor(self.goal_orientation, device=mask.device, dtype=torch.float32).expand(num, 4)
         container.goal_orientation_in_goal_frame[mask] = quat
