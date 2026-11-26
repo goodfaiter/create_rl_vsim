@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from typing import Any
 
 import torch
@@ -37,6 +39,9 @@ class CubeMotorOrientationReward(RewardBaseModule):
     free): 1 at the goal, 0 at 90 deg, -1 at 180 deg. Without ``axis``: the dot product of the cube's and the goal's 6D
     rotation representations / 2 (in [-1, 1]).
 
+    With ``axis`` and ``kernel: gaussian`` the reward is ``scale * exp(-(angle / sigma_deg)^2)`` instead of the cosine
+    (1 at the goal, ~0 beyond 2 sigma): only being near the goal pays, not holding still between moving goals.
+
     Logs ``goal_orientation`` (the unscaled reward) and ``goal_orientation_error_deg``.
 
     Config::
@@ -44,6 +49,8 @@ class CubeMotorOrientationReward(RewardBaseModule):
         cube_motor_orientation_reward:
           scale: 1.0
           axis: z  # optional
+          kernel: cos  # or gaussian (needs axis)
+          sigma_deg: 30.0  # gaussian width
     """
 
     def __init__(self, config: dict[str, Any] | None = None):
@@ -52,6 +59,12 @@ class CubeMotorOrientationReward(RewardBaseModule):
         self.axis = self.config.get("axis")
         if self.axis is not None and self.axis not in AXES:
             raise ValueError(f"cube_motor_orientation_reward 'axis' must be one of {list(AXES)}, got {self.axis!r}.")
+        self.kernel = self.config.get("kernel", "cos")
+        if self.kernel not in ("cos", "gaussian"):
+            raise ValueError(f"cube_motor_orientation_reward 'kernel' must be cos or gaussian, got {self.kernel!r}.")
+        if self.kernel == "gaussian" and self.axis is None:
+            raise ValueError("cube_motor_orientation_reward 'kernel: gaussian' needs an 'axis'.")
+        self.sigma = math.radians(float(self.config.get("sigma_deg", 30.0)))
 
     def compute(self, env: Any) -> torch.Tensor:
         container = env.module_manager.container
@@ -66,7 +79,7 @@ class CubeMotorOrientationReward(RewardBaseModule):
             angle = None
         else:
             angle = axis_angle(quat, goal_quat, self.axis)
-            raw = torch.cos(angle)
+            raw = torch.cos(angle) if self.kernel == "cos" else torch.exp(-((angle / self.sigma) ** 2))
             reward = self.scale * raw
 
         env.info["rewards"]["goal_orientation"] = raw.sum().item() / env.total_num_envs

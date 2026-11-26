@@ -1,0 +1,11 @@
+# Student env of 'omrl adapt_cube_rotate --mode distill' (with dagger.yml): only what differs from env.yaml, merged over it
+# (maps merge key by key, lists replace, null deletes). The run saves the merged result as its config/env.yaml.
+#
+# The robot cannot observe tau_e and tau_f (they need the tendon load; rl_controller.py on the Pi refuses them), so the
+# student sees only the servo torques the Pi computes from its own state: tau_inertia, tau_m and tau_f_max (the learned
+# friction envelope). The teacher keeps its own observation (from the teacher run's config/env.yaml).
+observation:
+  modules:
+    spool_torques:
+      signals: ["tau_inertia", "tau_m", "tau_f_max"]
+    object_state: null

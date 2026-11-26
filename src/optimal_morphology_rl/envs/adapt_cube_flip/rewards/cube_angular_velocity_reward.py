@@ -6,7 +6,7 @@ from typing import Any
 
 import torch
 
-from optimal_morphology_rl.envs.adapt_cube.rewards.cube_rotation_reward import OrientationRate
+from optimal_morphology_rl.envs.adapt_cube_flip.rewards.cube_rotation_reward import OrientationRate
 from optimal_morphology_rl.envs.hand_envs.utils import get_reward_object_name
 from optimal_morphology_rl.modules.create_kinematic_sensor_module import (
     find_kinematic_sensor,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import torch
+from vlearn.torch_utils.torch_jit_utils import quat_rotate
 
 from optimal_morphology_rl.modules.create_kinematic_sensor_module import (
     find_kinematic_sensor,
@@ -20,7 +21,13 @@ from optimal_morphology_rl.modules.observations.observation_manager_module impor
 )
 
 # Signal name -> size, in output order.
-_SIGNALS = {"pos": 3, "rot": 6, "lin_vel": 3, "ang_vel": 3}
+_SIGNALS = {"pos": 3, "rot": 6, "z_axis": 3, "lin_vel": 3, "ang_vel": 3}
+
+
+def _z_axis(quat: torch.Tensor) -> torch.Tensor:
+    """The z axis (unit vector) of the frames rotated by ``quat`` (x, y, z, w), ``(N, 3)``."""
+    z = torch.tensor([0.0, 0.0, 1.0], device=quat.device, dtype=quat.dtype).expand(quat.shape[0], 3)
+    return quat_rotate(quat, z)
 
 
 @register_observation("object_state")
@@ -29,7 +36,8 @@ class ObjectStateObservation(ObservationBaseModule):
     (environment) frame (``frame: world``).
 
     ``signals`` (optional, default all) selects and orders the parts: ``pos`` (m), ``rot`` (6D rotation),
-    ``lin_vel`` (m/s), ``ang_vel`` (rad/s).
+    ``z_axis`` (the object's z axis, unit vector: its tilt without the turn about it), ``lin_vel`` (m/s),
+    ``ang_vel`` (rad/s).
 
     Config::
 
@@ -63,6 +71,7 @@ class ObjectStateObservation(ObservationBaseModule):
             parts = {
                 "pos": lambda: sensor.pos_in_world,
                 "rot": lambda: _quaternion_to_6d_jit(sensor.quat_sensor_to_world),
+                "z_axis": lambda: _z_axis(sensor.quat_sensor_to_world),
                 "lin_vel": lambda: sensor.linear_velocity_world,
                 "ang_vel": lambda: sensor.angular_velocity_world,
             }
@@ -71,6 +80,7 @@ class ObjectStateObservation(ObservationBaseModule):
         parts = {
             "pos": lambda: sensor.pos_in_robot,
             "rot": lambda: _quaternion_to_6d_jit(sensor.quat_sensor_to_robot),
+            "z_axis": lambda: _z_axis(sensor.quat_sensor_to_robot),
             "lin_vel": lambda: sensor.linear_velocity_in_robot,
             "ang_vel": lambda: sensor.angular_velocity_in_robot,
         }

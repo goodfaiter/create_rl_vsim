@@ -1,4 +1,4 @@
-# Student env of 'omrl adapt_cube --mode distill' (with dagger.yml): only what differs from env.yaml, merged over it
+# Student env of 'omrl adapt_cube_flip --mode distill' (with dagger.yml): only what differs from env.yaml, merged over it
 # (maps merge key by key, lists replace, null deletes). The run saves the merged result as its config/env.yaml.
 #
 # The robot cannot observe tau_e and tau_f (they need the tendon load; rl_controller.py on the Pi refuses them), so the

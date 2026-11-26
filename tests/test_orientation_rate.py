@@ -4,7 +4,7 @@ import math
 
 import torch
 
-from optimal_morphology_rl.envs.adapt_cube.rewards.cube_rotation_reward import OrientationRate
+from optimal_morphology_rl.envs.adapt_cube_flip.rewards.cube_rotation_reward import OrientationRate
 
 
 def _quat_about_y(angle: float) -> torch.Tensor:

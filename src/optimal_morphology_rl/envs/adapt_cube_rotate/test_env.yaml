@@ -1,0 +1,128 @@
+modules:
+  init_modules:
+    - create_rigid_vsim_envs
+    - create_robot
+    - create_spool
+    - termination
+    - render
+  pre_physics_step_modules:
+    - render
+    - interactive_slider_control
+    - process_variable_actions
+    - update_spool
+    - apply_m5_forces
+    # - spool_plot
+    - antagonistic_spring
+    - apply_motor_forces
+    - apply_root_forces
+  pre_gym_step_modules: []
+  post_gym_step_modules: []
+  post_physics_step_modules:
+    - update_kinematics # forward kinematics after the physics
+    - update_robot
+    - reward
+    - termination
+    - reset_envs
+    - observation
+
+create_rigid_vsim_envs:
+  num_envs: 1
+  device: cuda:0
+  timestep: ${1/200}
+  frame_skip: 1 # 200 Hz control, as the robot loop and the friction model
+
+# Full hand (urdf_to_vsim.py full): 12 servo tendons as on the robot, mcp + pip per finger and one per thumb joint
+# (CMC1, CMC2, MCP, IP); the finger dip tendons are fixed (PIP -> DIP coupling).
+create_robot:
+  vsim_path: /workspace/optimal_morphology_rl_assets/optimal_morphology_rl_assets/assets/hands/Adapt_Hand_v4/adapt_hand_v4_full.vsim
+  fixed_hand: true
+  fixed_hand_root_pos: [0.0, 0.0, 0.2]
+  fixed_hand_root_quat: [-0.5, 0.5, -0.5, 0.5]
+  use_tendon: true
+  randomize_pose: false
+  # The DIP tendons are fixed (FixedTendonMaterial) and get no action.
+  fixed_tendon_substrings: ["dip"]
+  # Make every motor controllable from the UI (no passive motors).
+  passive_motor_substrings: []
+
+apply_motor_forces: {}
+apply_root_forces: {}
+
+# One slider per spool: the desired spool angle (rad); the action sent is still the change, target - angle.
+interactive_slider_control:
+  slider_min: -1
+  slider_max: 4
+  spool_positions: true
+
+process_variable_actions:
+  min_dof_scale: -1 # change of the spool angle [rad] per spool, as in adapt_finger
+  max_dof_scale: 1
+
+# Servo spools on the tendon actuator sliders: the prismatic joint is the spool rim (theta = q / r) and the slider
+# armature is the servo inertia. Builds the tendon action space; the dip tendons are fixed and have no slider.
+# Tendon order of the vsim: Index mcp/pip/dip 0-2, Middle 3-5, Ring 6-8, Pinky 9-11, Thumb cmc1/cmc2/mcp/ip 12-15.
+create_spool:
+  # m, per model tendon (Index, Middle, Ring, Pinky mcp / pip, Thumb cmc1 / cmc2 / mcp / ip): the thumb CMC2 routing
+  # (pulley) has extra reduction (urdf_to_vsim SPOOL_RADII, its slider armature is J / r^2): 6.51 mm puts its 80 deg stop
+  # at the robot's spool angle (2026-10-30 thumb_cmc2 trial).
+  pully_radius: [0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.005, 0.00651, 0.005, 0.005]
+  model_tendon_indices: [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 14, 15]
+
+# Live plot of every spool's command, angle, velocity and torques (env 0) in its own window; it can be minimized or
+# closed without affecting the simulation.
+spool_plot:
+  every: 2
+  window_s: 5.0
+
+# M5-friction servo law on the spools (as adapt_finger): slider motor force (tau_motor + tau_friction) / r, applied
+# by 'apply_motor_forces'. The action is the change of the spool angle: desired = max(theta + action, -1).
+apply_m5_forces:
+  friction_model_path: 2026_10_21_mlp_dynamic_envelope.pt # learned tau_f_max(omega, target - theta)
+  motor_position_gain: 0.1 # A/rad, current = gain * (target - position), as on the robot
+  torque_constant: 0.500 # Nm/A, torque = K_t * sign(i) * max(|i| - i_0, 0)
+  current_deadband: 0.0496 # A, i_0
+  max_spool_velocity: 7.6 # rad/s, servo speed limit (measured: PWM saturates), the same for every spool radius
+  K_v: 0.0045
+  K_c: 0.0024
+  K_m: 0.007
+  K_e_wind: 0.243
+  K_e_unwind: 0.385
+  v_s: 0.2
+  alpha: 1.6
+  K_cs: 0.0028
+  K_ms: 0.153
+  K_es: 0.260
+
+# Per joint (revolute motor name; 'default' for the others): Nm/rad and pretension (Nm, >= 0: holds the joint at its
+# extension stop; the elastic only resists flexion).
+# Thumb CMC1 / CMC2: compared with position-mode ramps + steps on the robot with the learned friction on (2026-10-30,
+# runs/robot_trials/2026_10_30_11_23_42_thumb_cmc1_compare sim_nf_point, .._13_02_17_thumb_cmc2_compare sim_cmc2_80deg_pre010):
+# the default spring. CMC1 no pretension (any resisting elastic only delays its breakaway further). CMC2 0.010 Nm: palm
+# up, gravity flexes CMC2 once CMC1 is up (up to 7.5 mNm at CMC1 90 deg, MCP / IP curled); without it CMC2 falls to
+# its 80 deg stop (with CMC1 at 0 its axis is vertical: no load; the fit to the robot ramp moves from spool RMS 0.41
+# to 0.56, sim_cmc2_80deg_pre0 / _pre010).
+# Thumb MCP / IP pretension: hold the thumb straight against gravity and match the robot's breakaway current (MCP / IP
+# ramps, 2026-10-23).
+antagonistic_spring:
+  spring_constants: {default: 0.005}
+  spring_preloads: {Thumb_CMC2: 0.030, Thumb_MCP: 0.015, Thumb_IP: 0.005}
+
+observation:
+  num_hist: 1
+  hist_stride: 1
+  modules:
+    robot_state: {}
+
+reward: {}
+
+termination:
+  progress:
+    max_episode_length: 1000000
+
+render:
+  capped_step: false
+  paused: false
+  raise_exception: true
+  camera:
+    eye: [0.049792, 0.161890, 0.291726]
+    target: [0.586387, -0.742233, -0.324408]

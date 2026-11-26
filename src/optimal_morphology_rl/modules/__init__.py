@@ -32,6 +32,7 @@ from optimal_morphology_rl.modules.update_spool_target_module import UpdateSpool
 from optimal_morphology_rl.modules.update_kinematics_module import UpdateKinematicsModule
 from optimal_morphology_rl.modules.external_force_module import ExternalForceModule
 from optimal_morphology_rl.modules.goal_pose_module import GoalPoseModule
+from optimal_morphology_rl.modules.goal_roll_schedule_module import GoalRollScheduleModule
 from optimal_morphology_rl.modules.gravity_compensation_module import GravityCompensationModule
 from optimal_morphology_rl.modules.module_container import ModuleContainer
 from optimal_morphology_rl.modules.module_manager import (
@@ -126,6 +127,7 @@ __all__ = [
     "UpdateKinematicsModule",
     "ExternalForceModule",
     "GoalPoseModule",
+    "GoalRollScheduleModule",
     "GoalStateObservation",
     "GoalVisualizationModule",
     "GravityCompensationModule",

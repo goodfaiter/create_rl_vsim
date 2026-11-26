@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.envs.adapt_cube.terminations import cube_away_termination as cat
+from optimal_morphology_rl.envs.adapt_cube_flip.terminations import cube_away_termination as cat
 
 BOX = {"x": [-0.055, 0.035], "y": [-0.23, -0.10], "z": [0.115, 0.22]}
 

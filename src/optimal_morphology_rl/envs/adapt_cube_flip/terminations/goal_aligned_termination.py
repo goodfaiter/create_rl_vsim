@@ -11,7 +11,9 @@ from optimal_morphology_rl.modules.base_module import seconds_to_steps
 from optimal_morphology_rl.modules.create_kinematic_sensor_module import (
     find_kinematic_sensor,
 )
-from optimal_morphology_rl.modules.goal_pose_module import goal_in_env_frame
+from vlearn.torch_utils.torch_jit_utils import quat_mul
+
+from optimal_morphology_rl.modules.goal_pose_module import adjacent_face_quaternions, goal_in_env_frame
 from optimal_morphology_rl.modules.module_container import ModuleContainer
 from optimal_morphology_rl.envs.adapt_cube_motor.adapt_cube_motor import AXES, axis_angle, orientation_angle
 from optimal_morphology_rl.modules.terminations.termination_base_module import (
@@ -35,9 +37,15 @@ class GoalAlignedTermination(TerminationBaseModule):
           hold_sec: 1.0       # seconds (converted to control steps)
           axis: z             # optional
           reward_scale: 100.0 # added once on success
+          on_success: terminate # or next_goal
 
-    Logs ``success_rate``: the share of the last games_to_track ended episodes that ended aligned
-    (see TerminationBaseModule.rate_name).
+    ``on_success: next_goal``: the episode goes on instead; the goal is turned +-90 deg about one of its own x / y
+    axes (one roll onto an adjacent face, drawn uniformly) and the hold restarts, so one episode can chain several
+    goals (each paying ``reward_scale``).
+
+    Logs ``success_rate``: the share of the last games_to_track ended episodes that ended aligned (terminate) or that
+    reached at least one goal (next_goal; then also ``goals_per_episode``, their mean number of goals reached), see
+    TerminationBaseModule.rate_name.
     """
 
     rate_name = "success_rate"
@@ -49,19 +57,26 @@ class GoalAlignedTermination(TerminationBaseModule):
         if self.axis is not None and self.axis not in AXES:
             raise ValueError(f"goal_aligned_termination 'axis' must be one of {list(AXES)}, got {self.axis!r}.")
         self.reward_scale = float(self.config.get("reward_scale", 100.0))
+        self.on_success = self.config.get("on_success", "terminate")
+        if self.on_success not in ("terminate", "next_goal"):
+            raise ValueError(f"goal_aligned_termination 'on_success' must be terminate or next_goal, got {self.on_success!r}.")
         self.hold_steps = 1
         self.aligned_steps: torch.Tensor | None = None
+        self.goals_reached: torch.Tensor | None = None  # next_goal: goals reached in the current episode
+        self._goal_counts: torch.Tensor | None = None  # next_goal: goals_reached of the last ended episodes
 
     def post_finalize(self, container: ModuleContainer) -> None:
         self.hold_steps = max(
             1, seconds_to_steps(float(self.config.get("hold_sec", 1.0)), container.control_dt, "hold_sec", exact=False)
         )
         self.aligned_steps = torch.zeros(container.total_num_envs, dtype=torch.long, device=container.device)
+        self.goals_reached = torch.zeros(container.total_num_envs, dtype=torch.long, device=container.device)
 
     def reset(self, container: ModuleContainer) -> None:
         reset_buf = container.get("reset_buf")
         if self.aligned_steps is not None and reset_buf is not None:
             self.aligned_steps[reset_buf] = 0
+            self.goals_reached[reset_buf] = 0
 
     def compute(self, env: Any) -> None:
         container = env.module_manager.container
@@ -75,7 +90,29 @@ class GoalAlignedTermination(TerminationBaseModule):
         aligned = angle < self.threshold
         self.aligned_steps = torch.where(aligned, self.aligned_steps + 1, torch.zeros_like(self.aligned_steps))
         success = self.aligned_steps >= self.hold_steps
-        env.term_buf[:] = torch.logical_or(env.term_buf, success)
         if self.reward_scale != 0.0:
             env.rew_buf[:] += self.reward_scale * success.float()
-        self.triggered = success
+        if self.on_success == "terminate":
+            env.term_buf[:] = torch.logical_or(env.term_buf, success)
+            self.triggered = success
+            return
+        if success.any():
+            # Next goal: one roll from the reached one, about the goal's own axes (works in any goal frame).
+            goal = container.goal_orientation_in_goal_frame
+            table = adjacent_face_quaternions().to(goal.device)
+            turn = table[torch.randint(len(table), (int(success.sum().item()),), device=goal.device)]
+            goal[success] = quat_mul(goal[success], turn)
+            self.aligned_steps[success] = 0
+            self.goals_reached[success] += 1
+        self.triggered = self.goals_reached > 0
+
+    def log_end_rate(self, env: Any, episode_end: torch.Tensor, num_episodes: int = 100) -> None:
+        super().log_end_rate(env, episode_end, num_episodes)
+        if self.on_success != "next_goal" or self.goals_reached is None:
+            return
+        counts = self.goals_reached[episode_end].float()
+        if self._goal_counts is None:
+            self._goal_counts = torch.empty(0, device=counts.device)
+        self._goal_counts = torch.cat([self._goal_counts, counts])[-num_episodes:]
+        if self._goal_counts.numel() > 0:
+            env.info["rewards"]["goals_per_episode"] = self._goal_counts.mean().item()

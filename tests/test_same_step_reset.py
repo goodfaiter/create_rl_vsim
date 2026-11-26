@@ -1,6 +1,6 @@
 """ModularEnvironment.step restarts ended episodes in the same step (gym autoreset): the step returns done with the
 new episode's first observation, the terminal state's reward (with its termination penalty) and time_outs, and the
-observation history takes exactly one frame per step. Runs the adapt_cube env in a subprocess (one vlearn gym per
+observation history takes exactly one frame per step. Runs the adapt_cube_rotate env in a subprocess (one vlearn gym per
 process)."""
 
 import subprocess
@@ -13,7 +13,7 @@ import torch
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
-ENV_YAML = REPO / "src" / "optimal_morphology_rl" / "envs" / "adapt_cube" / "env.yaml"
+ENV_YAML = REPO / "src" / "optimal_morphology_rl" / "envs" / "adapt_cube_rotate" / "env.yaml"
 
 SCRIPT = textwrap.dedent(f'''
     from pathlib import Path

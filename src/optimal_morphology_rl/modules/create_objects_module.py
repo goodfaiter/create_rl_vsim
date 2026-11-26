@@ -260,6 +260,15 @@ class Cube(LoadedRigidObject):
             target_buf[reset_buf, :] = random_uniform_quaternion(
                 reset_buf.sum().item(), device=reset_buf.device, dtype=torch.float32
             )
+        elif isinstance(orientation_config, str):
+            # A goal_pose orientation table ('z_axes', 'adjacent_faces', 'right_angles'): one entry per env, uniformly.
+            from optimal_morphology_rl.modules.goal_pose_module import GOAL_TABLES
+
+            if orientation_config not in GOAL_TABLES:
+                raise ValueError(f"init_orientation must be 'random', one of {sorted(GOAL_TABLES)} or [x, y, z, w], got {orientation_config!r}.")
+            table = GOAL_TABLES[orientation_config]().to(reset_buf.device)
+            n = int(reset_buf.sum().item())
+            target_buf[reset_buf, :] = table[torch.randint(len(table), (n,), device=reset_buf.device)]
         else:
             target_buf[reset_buf, :] = torch.tensor(
                 orientation_config, device=reset_buf.device, dtype=torch.float32
@@ -352,6 +361,15 @@ class CubeSmall(LoadedRigidObject):
             target_buf[reset_buf, :] = random_uniform_quaternion(
                 reset_buf.sum().item(), device=reset_buf.device, dtype=torch.float32
             )
+        elif isinstance(orientation_config, str):
+            # A goal_pose orientation table ('z_axes', 'adjacent_faces', 'right_angles'): one entry per env, uniformly.
+            from optimal_morphology_rl.modules.goal_pose_module import GOAL_TABLES
+
+            if orientation_config not in GOAL_TABLES:
+                raise ValueError(f"init_orientation must be 'random', one of {sorted(GOAL_TABLES)} or [x, y, z, w], got {orientation_config!r}.")
+            table = GOAL_TABLES[orientation_config]().to(reset_buf.device)
+            n = int(reset_buf.sum().item())
+            target_buf[reset_buf, :] = table[torch.randint(len(table), (n,), device=reset_buf.device)]
         else:
             target_buf[reset_buf, :] = torch.tensor(
                 orientation_config, device=reset_buf.device, dtype=torch.float32

@@ -104,6 +104,13 @@ def z_axis_quaternions() -> torch.Tensor:
     )
 
 
+def z_axis_no_flip_quaternions() -> torch.Tensor:
+    """``z_axis_quaternions`` without the 180 deg flip (-z): the cube's z axis up (+z) or along one of the 4 signed
+    horizontal world axes (+y, -y, +x, -x; one roll from z up), as ``[x, y, z, w]``, ``(5, 4)``."""
+    table = z_axis_quaternions()
+    return torch.cat([table[:1], table[2:]])
+
+
 def _matrix_to_quat(m: torch.Tensor) -> torch.Tensor:
     """Rotation matrix to a unit ``[x, y, z, w]`` quaternion (w >= 0)."""
     trace = m[0, 0] + m[1, 1] + m[2, 2]
@@ -123,7 +130,12 @@ def _matrix_to_quat(m: torch.Tensor) -> torch.Tensor:
     return -q if q[3] < 0 else q
 
 
-GOAL_TABLES = {"right_angles": right_angle_quaternions, "adjacent_faces": adjacent_face_quaternions, "z_axes": z_axis_quaternions}
+GOAL_TABLES = {
+    "right_angles": right_angle_quaternions,
+    "adjacent_faces": adjacent_face_quaternions,
+    "z_axes": z_axis_quaternions,
+    "z_axes_no_flip": z_axis_no_flip_quaternions,
+}
 
 
 class _GoalType:
@@ -134,8 +146,11 @@ class _GoalType:
         goal_position: {x: [lo, hi], y: [lo, hi], z: [lo, hi]}
         goal_orientation: "random"  # or "right_angles" (one of the 24 right-angle cube rotations, uniformly),
                                     # "adjacent_faces" (one of the 4 +-90 deg turns about x / y, uniformly),
-                                    # "z_axes" (the cube's z axis along one of the 6 signed world axes), or a
-                                    # fixed [x, y, z, w] quaternion
+                                    # "z_axes" (the cube's z axis along one of the 6 signed world axes),
+                                    # "z_axes_no_flip" (the same without -z: up or one of the 4 sideways),
+                                    # "adjacent_to_object" (the reward object's spawn orientation turned +-90 deg
+                                    # about its own x or y axis: one roll away), or a fixed [x, y, z, w] quaternion
+        goal_order: random          # table orientations: random (uniform) or cycle (in table order per env)
         frame: Pinky_Abd            # optional, see below
 
     Goals are sampled in the goal frame and written as is to ``container.goal_position_in_goal_frame``
@@ -155,6 +170,15 @@ class _GoalType:
         self.x_range, self.y_range, self.z_range = ((float(r[0]), float(r[1])) for r in ranges)
         self.goal_orientation = config.get("goal_orientation", "random")
         self.frame = config.get("frame")
+        # How a table orientation ('z_axes', ...) is picked: 'random' (uniformly) or 'cycle' (in table order, env k
+        # starting at entry k, one entry further per episode: e.g. in play every side in turn). A redraw without a
+        # control step since the last one keeps the entry (rl_games' play resets the env again right after the
+        # episode end's own restart).
+        self.goal_order = config.get("goal_order", "random")
+        if self.goal_order not in ("random", "cycle"):
+            raise ValueError(f"goal_pose 'goal_order' must be random or cycle, got {self.goal_order!r}.")
+        self._cycle_count: torch.Tensor | None = None
+        self._cycle_fresh: torch.Tensor | None = None  # drawn and not stepped since: a redraw keeps the entry
 
     def allocate(self, container: ModuleContainer) -> None:
         """Allocate per-env state."""
@@ -187,6 +211,11 @@ class _GoalType:
     def step(self, container: ModuleContainer, mask: torch.Tensor) -> None:
         """Advance the goals of the envs selected by ``mask`` by one control step."""
 
+    def mark_stepped(self, mask: torch.Tensor) -> None:
+        """A control step of the envs selected by ``mask`` ran: their next cycle draw moves on."""
+        if self._cycle_fresh is not None:
+            self._cycle_fresh[mask] = False
+
     def _sample_uniform(self, container: ModuleContainer, mask: torch.Tensor) -> None:
         """Sample uniform positions and configured orientations for the envs selected by ``mask``."""
         num = int(mask.sum().item())
@@ -201,11 +230,31 @@ class _GoalType:
     def _sample_quat(self, container: ModuleContainer, mask: torch.Tensor) -> None:
         """Sample orientations for the envs selected by ``mask``."""
         num = int(mask.sum().item())
+        if self.goal_orientation == "adjacent_to_object":
+            # The reward object's spawn orientation (create_objects resets before goal_pose) turned +-90 deg about the
+            # object's own x or y axis: its z axis ends up along one of the 4 directions perpendicular to the spawned
+            # one (one roll onto an adjacent face away). Environment frame: no goal 'frame'.
+            if self.frame is not None:
+                raise ValueError("goal_pose goal_orientation 'adjacent_to_object' needs no 'frame' (environment frame).")
+            spawn = container.reward_object.set_trans_object_to_world_buf[mask, :4]
+            table = adjacent_face_quaternions().to(mask.device)
+            turn = table[torch.randint(len(table), (num,), device=mask.device)]
+            container.goal_orientation_in_goal_frame[mask] = quat_mul(spawn, turn)
+            return
         if self.goal_orientation == "random":
             quat = random_uniform_quaternion(num, device=mask.device, dtype=torch.float32)
         elif isinstance(self.goal_orientation, str) and self.goal_orientation in GOAL_TABLES:
             table = GOAL_TABLES[self.goal_orientation]().to(mask.device)
-            quat = table[torch.randint(len(table), (num,), device=mask.device)]
+            if self.goal_order == "cycle":
+                if self._cycle_count is None:
+                    self._cycle_count = torch.full((mask.shape[0],), -1, dtype=torch.long, device=mask.device)
+                    self._cycle_fresh = torch.zeros(mask.shape[0], dtype=torch.bool, device=mask.device)
+                env_ids = torch.nonzero(mask, as_tuple=False).squeeze(-1)
+                self._cycle_count[env_ids] += (~self._cycle_fresh[env_ids]).long()
+                self._cycle_fresh[env_ids] = True
+                quat = table[(env_ids + self._cycle_count[env_ids]) % len(table)]
+            else:
+                quat = table[torch.randint(len(table), (num,), device=mask.device)]
         else:
             quat = torch.tensor(self.goal_orientation, device=mask.device, dtype=torch.float32).expand(num, 4)
         container.goal_orientation_in_goal_frame[mask] = quat
@@ -574,3 +623,4 @@ class GoalPoseModule(BaseModule):
             return
         for name, goal_type in self.goal_types.items():
             goal_type.step(container, self._masks[name])
+            goal_type.mark_stepped(self._masks[name])
