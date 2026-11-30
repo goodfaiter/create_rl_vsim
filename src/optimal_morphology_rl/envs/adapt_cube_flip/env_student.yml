@@ -3,9 +3,12 @@
 #
 # The robot cannot observe tau_e and tau_f (they need the tendon load; rl_controller.py on the Pi refuses them), so the
 # student sees only the servo torques the Pi computes from its own state: tau_inertia, tau_m and tau_f_max (the learned
-# friction envelope). The teacher keeps its own observation (from the teacher run's config/env.yaml).
+# friction envelope). The goal is only the goal's z axis (axis): axis_diff needs the cube orientation, which the robot does
+# not measure. The teacher keeps its own observation (from the teacher run's config/env.yaml).
 observation:
   modules:
     spool_torques:
       signals: ["tau_inertia", "tau_m", "tau_f_max"]
     object_state: null
+    goal_state:
+      signals: ["axis"]

@@ -71,17 +71,17 @@ params:
       # Randomization width (every randomize_* module and the observation noise) and the friction (apply_m5_forces
       # scales tau_f_max by the factor): none at 0, full at 1.
       # As runs/adapt_cube/2026_10_26_20_23_27 (seed 4, 1.74 rad/s at full randomization).
-      # levels: ${eval:'[0.25, 0.5, 0.75, 1.0] if mode == "train" else [0.5]'}
+      levels: ${eval:'[0.25, 0.5, 0.75, 1.0] if mode == "train" else [0.5]'}
       # levels: ${eval:'[0.6, 0.8, 1.0] if mode == "train" else [1.0]'}
       # levels: ${eval:'[1.0] if mode == "train" else [1.0]'}
       # levels: ${eval:'[0.25] if mode == "train" else [0.25]'} # single level (the 2026_11_23_11_53_51 run)
       # levels: ${eval:'[0.25, 0.5, 0.75, 1.0] if mode == "train" else [1.0]'}
-      levels: ${eval:'[0.25] if mode == "train" else [0.25]'} # single level: faster iteration
+      # levels: ${eval:'[0.25] if mode == "train" else [0.25]'} # single level: faster iteration
       patience: 100 # epochs without a 1 % improvement (300 found the flip reliably in stage 1; with the
                     # adjacent_to_object goals every episode needs a real 90 deg flip - no z-up freebie left)
       min_delta: 0.01
       min_epochs: 100 # warm-up of each level
-      learn_sigma: False
+      learn_sigma: True
     save_best_after: 50
     # Mean episode reward over the last 1000 episodes (~9 epochs at 1024 envs) instead of 100 (~1 epoch): ~3x less
     # noise for the best checkpoint and the curriculum (and its early stopping), which react a few epochs later.
