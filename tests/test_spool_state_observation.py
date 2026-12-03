@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import torch
 
-from optimal_morphology_rl.modules.observations.spool_state_observation import SpoolStateObservation
+from create_rl_vsim.modules.observations.spool_state_observation import SpoolStateObservation
 
 
 def _spool_env():
@@ -155,8 +155,8 @@ def test_invalid_noise_config_raises() -> None:
 
 
 def test_observation_manager_forwards_resets_to_its_sub_modules() -> None:
-    from optimal_morphology_rl.modules.module_container import ModuleContainer
-    from optimal_morphology_rl.modules.observations.observation_manager_module import ObservationManagerModule
+    from create_rl.modules.module_container import ModuleContainer
+    from create_rl.modules.observations.observation_manager_module import ObservationManagerModule
 
     manager = ObservationManagerModule({"modules": {"spool_state": {"noise": {"angle_offset_range": [-0.1, 0.1]}}}})
     assert manager._obs_modules[0].ranges["angle_offset_range"] == (-0.1, 0.1)  # the config reaches the sub-module
@@ -172,7 +172,7 @@ def test_observation_manager_forwards_resets_to_its_sub_modules() -> None:
 def test_observation_modules_must_be_a_mapping() -> None:
     import pytest
 
-    from optimal_morphology_rl.modules.observations.observation_manager_module import ObservationManagerModule
+    from create_rl.modules.observations.observation_manager_module import ObservationManagerModule
 
     with pytest.raises(ValueError, match="must map each observation sub-module"):
         ObservationManagerModule({"modules": ["spool_state"]})

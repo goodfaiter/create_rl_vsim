@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.randomize_m5_module import RandomizeM5Module
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.randomize_m5_module import RandomizeM5Module
 
 NUM_ENVS = 64
 

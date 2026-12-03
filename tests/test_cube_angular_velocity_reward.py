@@ -4,7 +4,7 @@ import math
 
 import torch
 
-from optimal_morphology_rl.envs.adapt_cube_flip.rewards.cube_angular_velocity_reward import _cube_angular_velocity_reward_jit
+from create_rl_vsim.envs.adapt_cube_flip.rewards.cube_angular_velocity_reward import _cube_angular_velocity_reward_jit
 
 
 def _raw(speeds, target, capped):

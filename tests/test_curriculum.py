@@ -1,13 +1,13 @@
-"""Unit tests for the training curriculum: rl_games RewardPlateauCurriculum -> VlearnEnv -> modules."""
+"""Unit tests for the training curriculum: rl_games RewardPlateauCurriculum -> CreateRLVecEnv -> modules."""
 
 from types import SimpleNamespace
 
 import pytest
 from rl_games.common.curriculum import RewardPlateauCurriculum
 
-from optimal_morphology_rl.modules.base_module import BaseModule
-from optimal_morphology_rl.modules.module_manager import ModuleManager
-from optimal_morphology_rl.runners.modular_runner import VlearnEnv
+from create_rl.modules.base_module import BaseModule
+from create_rl.modules.module_manager import ModuleManager
+from create_rl_pipeline.runner import CreateRLVecEnv
 
 
 def _curriculum(**overrides):
@@ -63,7 +63,7 @@ def test_module_manager_hands_the_factor_to_every_module() -> None:
 def test_vlearn_env_forwards_the_agent_factor_when_it_changes() -> None:
     calls = []
     manager = SimpleNamespace(set_curriculum_factor=calls.append)
-    env = VlearnEnv.__new__(VlearnEnv)
+    env = CreateRLVecEnv.__new__(CreateRLVecEnv)
     env.envs = SimpleNamespace(env=SimpleNamespace(module_manager=manager))
     agent = SimpleNamespace(curriculum_factor=0.0)
     env.set_train_info(0, agent)

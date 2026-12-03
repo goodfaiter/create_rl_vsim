@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import torch
 
-from optimal_morphology_rl.envs.adapt_cube_flip.terminations import goal_aligned_termination as gat
+from create_rl_vsim.envs.adapt_cube_flip.terminations import goal_aligned_termination as gat
 
 
 def _quat_about_x(deg: float) -> list[float]:

@@ -6,8 +6,8 @@ import pytest
 import torch
 import vlearn as v
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.randomize_link_inertia_module import RandomizeLinkInertiaModule
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.randomize_link_inertia_module import RandomizeLinkInertiaModule
 
 LINKS = [("Palm", 0.4, (3.0, 4.0, 2.0)), ("MCP", 0.03, (2.0, 2.5, 2.5)), ("DP", 0.01, (1.0, 1.0, 1.0)), ("mcp_slider", 1e-6, (1e-6, 1e-6, 1e-6))]
 

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 import torch
-from vlearn.spaces import Box
+from gymnasium.spaces import Box
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.process_variable_actions_module import (
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.process_variable_actions_module import (
     ProcessVariableActionsModule,
 )
 

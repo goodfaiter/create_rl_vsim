@@ -12,16 +12,16 @@ import pytest
 import torch
 import yaml
 
-from optimal_morphology_rl.modules.camera_recorder_module import CameraRecorderModule
-from optimal_morphology_rl.modules.color_articulation_links_module import (
+from create_rl_vsim.modules.camera_recorder_module import CameraRecorderModule
+from create_rl_vsim.modules.color_articulation_links_module import (
     ColorArticulationLinksModule,
 )
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.visualization.goal_visualization_module import (
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.visualization.goal_visualization_module import (
     GoalVisualizationModule,
 )
-from optimal_morphology_rl.modules.visualization.render_module import RenderModule
-from optimal_morphology_rl.runners.modular_runner import (
+from create_rl_vsim.modules.visualization.render_module import RenderModule
+from create_rl_pipeline.runner import (
     adjust_minibatch_size,
     apply_env_overrides,
     apply_ppo_overrides,
@@ -42,7 +42,7 @@ TASKS = [
 
 @pytest.fixture
 def task_root() -> Path:
-    return Path(__file__).resolve().parent.parent / "src" / "optimal_morphology_rl" / "envs"
+    return Path(__file__).resolve().parent.parent / "src" / "create_rl_vsim" / "envs"
 
 
 @pytest.mark.parametrize("task", TASKS)
@@ -82,7 +82,7 @@ def test_apply_env_overrides_num_envs() -> None:
 
 
 def test_apply_env_overrides_vsim_path() -> None:
-    env_config = {"create_robot": {"vsim_path": "/old/path.vsim"}}
+    env_config = {"create_rigid_vsim_envs": {}, "create_robot": {"vsim_path": "/old/path.vsim"}}
     args = argparse.Namespace(
         num_envs=None,
         device=None,
@@ -186,7 +186,7 @@ def test_goal_visualization_module_defaults() -> None:
 
 
 def test_color_articulation_links_groups_links_by_digit() -> None:
-    from optimal_morphology_rl.modules.color_articulation_links_module import link_group
+    from create_rl_vsim.modules.color_articulation_links_module import link_group
 
     module = ColorArticulationLinksModule({})
     assert module.colorer.color_map is None  # colors are generated per link group
@@ -272,10 +272,10 @@ def test_train_two_epochs(task_root: Path, tmp_path: Path) -> None:
     if not os.path.isfile(vsim_path):
         pytest.skip(f"VSIM not found: {vsim_path}")
 
-    runner = Path(__file__).resolve().parent.parent / "src" / "optimal_morphology_rl" / "runners" / "modular_runner.py"
     cmd = [
         sys.executable,
-        str(runner),
+        "-m",
+        "create_rl_pipeline.runner",
         "hand_cube",
         "--mode",
         "train",

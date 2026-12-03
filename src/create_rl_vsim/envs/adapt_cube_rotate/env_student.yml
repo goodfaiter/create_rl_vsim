@@ -1,0 +1,32 @@
+# Student env of 'crl adapt_cube_rotate --mode distill' (with dagger.yml): only what differs from env.yaml, merged over it
+# (maps merge key by key, lists replace, null deletes). The run saves the merged result as its config/env.yaml.
+#
+# Only what the robot measures, with its noise (as adapt_cube_flip/env_student.yml; rotate has no goal_state):
+# - spool encoders: env.yaml's noise (zero offset, velocity lag and bias), kept;
+# - servo torques: tau_e and tau_f need the tendon load (rl_controller.py on the Pi refuses them), so tau_inertia, tau_m
+#   and tau_f_max (the learned friction envelope), with white noise per step (train only);
+# - cube: the ArUco camera node (/cube/object_state: rot, lin_vel, ang_vel in the palm = world frame) with its camera model
+#   (the object_camera module below, train only): 15 Hz frames held between them, 10 % lost, 2 deg orientation noise,
+#   velocity noise;
+# - tracking: 1 while the camera sees the cube, 0 while not (the cube state then holds the last measurement); on the
+#   robot from aruco_cube_node's /cube/tracking.
+# The teacher keeps its own observation (from the teacher run's config/env.yaml).
+object_camera:
+  update_period: ${eval:'0.067 if mode == "train" else 0.0'}
+  dropout: ${eval:'0.1 if mode == "train" else 0.0'}
+  rot_std_deg: ${eval:'2.0 if mode == "train" else 0.0'}
+  lin_vel_std: ${eval:'0.02 if mode == "train" else 0.0'}
+  ang_vel_std: ${eval:'0.3 if mode == "train" else 0.0'}
+observation:
+  modules:
+    spool_torques:
+      signals: ["tau_inertia", "tau_m", "tau_f_max"]
+      noise_std:
+        tau_inertia: ${eval:'0.02 if mode == "train" else 0.0'}
+        tau_m: ${eval:'0.02 if mode == "train" else 0.0'}
+        tau_f_max: ${eval:'0.005 if mode == "train" else 0.0'}
+    object_state:
+      signals: [rot, lin_vel, ang_vel]
+      frame: world
+      object_source: camera
+    tracking: {}

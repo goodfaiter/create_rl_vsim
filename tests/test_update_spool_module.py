@@ -5,10 +5,10 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.envs.modular_environment import ModularEnvironment
-from optimal_morphology_rl.modules.create_spool_module import CreateSpoolModule
-from optimal_morphology_rl.modules.update_spool_module import UpdateSpoolModule
-from optimal_morphology_rl.modules.update_spool_target_module import UpdateSpoolTargetModule
+from create_rl_vsim.envs.modular_environment import VsimEnvironment
+from create_rl_vsim.modules.create_spool_module import CreateSpoolModule
+from create_rl_vsim.modules.update_spool_module import UpdateSpoolModule
+from create_rl_vsim.modules.update_spool_target_module import UpdateSpoolTargetModule
 
 R = 0.005  # m
 
@@ -94,7 +94,7 @@ def _env_with(frame_skip: int, phase: str, module):
 def test_physics_rate_modules_must_run_every_physics_step() -> None:
     update = UpdateSpoolModule({"_name": "update_spool"})
     with pytest.raises(ValueError, match="'update_spool' runs every physics step"):
-        ModularEnvironment._check_physics_rate(_env_with(10, "pre_physics_step_modules", update))
-    ModularEnvironment._check_physics_rate(_env_with(10, "pre_gym_step_modules", update))
-    ModularEnvironment._check_physics_rate(_env_with(1, "pre_physics_step_modules", update))  # one substep: either
-    ModularEnvironment._check_physics_rate(_env_with(10, "pre_physics_step_modules", UpdateSpoolTargetModule()))
+        VsimEnvironment._check_physics_rate(_env_with(10, "pre_physics_step_modules", update))
+    VsimEnvironment._check_physics_rate(_env_with(10, "pre_gym_step_modules", update))
+    VsimEnvironment._check_physics_rate(_env_with(1, "pre_physics_step_modules", update))  # one substep: either
+    VsimEnvironment._check_physics_rate(_env_with(10, "pre_physics_step_modules", UpdateSpoolTargetModule()))

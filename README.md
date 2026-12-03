@@ -1,10 +1,10 @@
-# optimal_morphology_rl
+# create_rl_vsim
 
 ## To Install
 Using docker:
 
 ```
-cd optimal_morphology_rl
+cd create_rl_vsim
 git submodule update --init --recursive
 ```
 *Unfortunately, there is no easy way to add our environment to rl_games_train.py of vlearn. Here we do it manually.*:
@@ -15,14 +15,14 @@ git submodule update --init --recursive
 "piper_reach_space",
 ...
 elif env == "morph_hand_pen":
-    from optimal_morphology_rl.envs.hand_envs.morph_hand_pen_env import MorphHandPenEnvironmentGpu as EnvClass
+    from create_rl_vsim.envs.hand_envs.morph_hand_pen_env import MorphHandPenEnvironmentGpu as EnvClass
     import sys
     sys.path.append(os.path.join(os.path.dirname(__file__), '/workspace/tools/vlearn/train/envs/'))
     env_name = "morph_hand_pen-env"
-    yml_file = "/workspace/src/optimal_morphology_rl/envs/rl_games_config/morph_hand_pen_ppo.yml"
+    yml_file = "/workspace/src/create_rl_vsim/envs/rl_games_config/morph_hand_pen_ppo.yml"
 ...
 import wandb
-wandb.init(project="optimal_morphology_rl", config=config, monitor_gym=True, save_code=True)
+wandb.init(project="create_rl_vsim", config=config, monitor_gym=True, save_code=True)
 runner.run(run_args)
 wandb.finish()
 ...
@@ -38,26 +38,26 @@ docker compose up dev_gpu -d --build
 In your favorite terminal:
 
 ```
-export __GLX_VENDOR_LIBRARY_NAME=nvidia && docker exec -it optimal_morphology_rl-dev-gpu-1 bash
+export __GLX_VENDOR_LIBRARY_NAME=nvidia && docker exec -it create_rl_vsim-dev-gpu-1 bash
 cd /workspace/
-uv run python /workspace/src/optimal_morphology_rl/envs/hand_envs/finger_ee_tracking.py
+uv run python /workspace/src/create_rl_vsim/envs/hand_envs/finger_ee_tracking.py
 uv run python3 vlearn/train/rl_games_train.py hand train --headless False
 uv run python3 rl_games_train.py hand train runs/hand_pen_18-20-35-35/nn/hand_pen.pth
 uv run python3 rl_games_train.py finger play <path>
 ```
 
 ### Modular runner (new)
-Each task now has its own `env.yaml` and `ppo.yaml` under `src/optimal_morphology_rl/envs/hand_<task>/`.
+Each task now has its own `env.yaml` and `ppo.yaml` under `src/create_rl_vsim/envs/hand_<task>/`.
 
 ```
 # smoke-test a task with random actions
-uv run omrl hand_cube --mode step --num-envs 1 --steps 10
+uv run crl hand_cube --mode step --num-envs 1 --steps 10
 
 # train a task
-uv run omrl hand_cube --mode train
+uv run crl hand_cube --mode train
 
 # play from a checkpoint
-uv run omrl hand_cube --mode play --cp nn/hand_cube.pth
+uv run crl hand_cube --mode play --cp nn/hand_cube.pth
 ```
 
 Common overrides: `--num-envs`, `--max-epochs`, `--horizon-length`, `--learning-rate`, `--kl-threshold`, `--device`, `--headless`, `--seed`.

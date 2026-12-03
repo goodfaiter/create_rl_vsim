@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from optimal_morphology_rl.modules.base_module import seconds_to_steps
-from optimal_morphology_rl.modules.terminations.progress_module import ProgressModule
+from create_rl.modules.base_module import seconds_to_steps
+from create_rl.modules.terminations.progress_module import ProgressModule
 
 
 def test_seconds_to_steps_exact_and_rounded() -> None:
@@ -42,7 +42,7 @@ def test_force_goal_mean_hold_gives_the_same_hold_time_for_any_frame_skip() -> N
 
 def test_force_tracking_allow_overshoot_rewards_forces_above_the_goal() -> None:
     import torch
-    from optimal_morphology_rl.envs.adapt_force.force_goal import ForceTrackingReward
+    from create_rl_vsim.envs.adapt_force.force_goal import ForceTrackingReward
 
     container = SimpleNamespace(fingertip_force=torch.tensor([3.0, 1.0, 2.0]), force_goal=torch.tensor([2.0, 2.0, 2.0]))
     env = SimpleNamespace(module_manager=SimpleNamespace(container=container), info={"rewards": {}}, total_num_envs=3)
@@ -54,7 +54,7 @@ def test_force_tracking_allow_overshoot_rewards_forces_above_the_goal() -> None:
 
 def test_force_tracking_overshoot_tolerance_penalizes_beyond_it() -> None:
     import torch
-    from optimal_morphology_rl.envs.adapt_force.force_goal import ForceTrackingReward
+    from create_rl_vsim.envs.adapt_force.force_goal import ForceTrackingReward
 
     container = SimpleNamespace(fingertip_force=torch.tensor([2.4, 3.5, 1.0]), force_goal=torch.tensor([2.0, 2.0, 2.0]))
     env = SimpleNamespace(module_manager=SimpleNamespace(container=container), info={"rewards": {}}, total_num_envs=3)

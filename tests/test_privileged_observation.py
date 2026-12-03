@@ -5,10 +5,10 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.envs.modular_environment import ModularEnvironment
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.observations.observation_manager_module import ObservationManagerModule
-from optimal_morphology_rl.modules.observations.spool_torques_observation import SpoolTorquesObservation
+from create_rl_vsim.envs.modular_environment import VsimEnvironment
+from create_rl.modules.module_container import ModuleContainer
+from create_rl.modules.observations.observation_manager_module import ObservationManagerModule
+from create_rl_vsim.modules.observations.spool_torques_observation import SpoolTorquesObservation
 
 SIGNALS = {
     "tau_f_max": torch.tensor([[0.01, 0.02], [0.03, 0.04]]),
@@ -84,7 +84,7 @@ def test_observation_manager_without_privileged_modules_has_no_privileged_space(
 
 
 def test_env_returns_the_privileged_observations_as_a_dict() -> None:
-    env = ModularEnvironment.__new__(ModularEnvironment)
+    env = VsimEnvironment.__new__(VsimEnvironment)
     container = ModuleContainer()
     container.obs_buf = torch.ones(2, 4)
     env.module_manager = SimpleNamespace(container=container)

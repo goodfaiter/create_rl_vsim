@@ -13,7 +13,7 @@ import torch
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
-ENV_YAML = REPO / "src" / "optimal_morphology_rl" / "envs" / "adapt_cube_rotate" / "env.yaml"
+ENV_YAML = REPO / "src" / "create_rl_vsim" / "envs" / "adapt_cube_rotate" / "env.yaml"
 
 SCRIPT = textwrap.dedent(f'''
     from pathlib import Path
@@ -21,9 +21,9 @@ SCRIPT = textwrap.dedent(f'''
 
     import torch
 
-    from optimal_morphology_rl.envs.modular_environment import ModularEnvironment
-    from optimal_morphology_rl.runners.modular_runner import apply_env_overrides
-    from optimal_morphology_rl.utils.config import load_yaml_with_context
+    from create_rl_vsim.envs.modular_environment import VsimEnvironment
+    from create_rl_pipeline.runner import apply_env_overrides
+    from create_rl.utils.config import load_yaml_with_context
 
     N = 4
     cfg = load_yaml_with_context(Path("{ENV_YAML}"), context={{"mode": "play"}})
@@ -31,7 +31,7 @@ SCRIPT = textwrap.dedent(f'''
     cfg["camera_recorder"]["enabled"] = False
     cfg["termination"] = {{"progress": {{"max_episode_length": 12}},
                           "drop_termination": {{"threshold": -1e6, "reward_scale": -40.0}}}}
-    env = ModularEnvironment(cfg)
+    env = VsimEnvironment(cfg)
     observation = env.module_manager.get("observation")
     base, stride = observation._base_obs_dim, observation.hist_stride
     act = torch.full((N, 12), 0.5, device=env.device)
@@ -89,11 +89,11 @@ def test_same_step_reset() -> None:
     ],
 )
 def test_post_physics_order_check(modules, error) -> None:
-    from optimal_morphology_rl.envs.modular_environment import ModularEnvironment
+    from create_rl_vsim.envs.modular_environment import VsimEnvironment
 
     config = {"modules": {"post_physics_step_modules": modules}}
     if error is None:
-        ModularEnvironment._check_post_physics_order(config)
+        VsimEnvironment._check_post_physics_order(config)
     else:
         with pytest.raises(ValueError, match=error):
-            ModularEnvironment._check_post_physics_order(config)
+            VsimEnvironment._check_post_physics_order(config)

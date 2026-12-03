@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import torch
 from vlearn.torch_utils.torch_jit_utils import quat_rotate
 
-from optimal_morphology_rl.modules.goal_pose_module import GoalPoseModule, z_axis_quaternions
+from create_rl_vsim.modules.goal_pose_module import GoalPoseModule, z_axis_quaternions
 
 
 def test_goal_is_one_roll_from_spawn() -> None:

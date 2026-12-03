@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.randomize_spool_velocity_module import RandomizeSpoolVelocityModule
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.randomize_spool_velocity_module import RandomizeSpoolVelocityModule
 
 NUM_ENVS, NUM_TENDONS = 64, 2
 RANGE = [6.4, 8.0]

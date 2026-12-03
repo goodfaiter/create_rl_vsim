@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.rigid_tendons_module import RigidTendons
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.rigid_tendons_module import RigidTendons
 
 
 class _FakeEnv:

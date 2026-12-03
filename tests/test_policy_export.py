@@ -1,4 +1,4 @@
-"""Tests for the history-aware TorchScript deployment export (rl_games) configured by omrl."""
+"""Tests for the history-aware TorchScript deployment export (rl_games) configured by crl."""
 
 import json
 from pathlib import Path
@@ -11,9 +11,9 @@ from rl_games.algos_torch import policy_export
 from rl_games.algos_torch.policy_export import export_history_policy
 from time_series_buffer.time_series_buffer import TimeSeriesBuffer
 
-from optimal_morphology_rl.runners.modular_runner import export_info, load_task_configs
+from create_rl_pipeline.runner import export_info, load_task_configs
 
-TASK_ROOT = Path(__file__).resolve().parent.parent / "src" / "optimal_morphology_rl" / "envs"
+TASK_ROOT = Path(__file__).resolve().parent.parent / "src" / "create_rl_vsim" / "envs"
 
 
 def _build_model(ppo_config, stacked_obs_dim: int, action_dim: int) -> torch.nn.Module:
@@ -116,10 +116,10 @@ def test_export_info_merges_every_module_and_rejects_a_key_set_twice() -> None:
 
 
 def test_modules_export_their_deployment_parameters() -> None:
-    from optimal_morphology_rl.modules.create_rigid_vsim_envs import CreateRigidVsimEnvs
-    from optimal_morphology_rl.modules.observations.observation_manager_module import ObservationManagerModule
-    from optimal_morphology_rl.modules.observations.spool_state_observation import SpoolStateObservation
-    from optimal_morphology_rl.modules.process_variable_actions_module import ProcessVariableActionsModule
+    from create_rl_vsim.modules.create_rigid_vsim_envs import CreateRigidVsimEnvs
+    from create_rl.modules.observations.observation_manager_module import ObservationManagerModule
+    from create_rl_vsim.modules.observations.spool_state_observation import SpoolStateObservation
+    from create_rl_vsim.modules.process_variable_actions_module import ProcessVariableActionsModule
 
     assert CreateRigidVsimEnvs.export_info(SimpleNamespace(timestep=1 / 200, frame_skip=10), None) == {"frequency": pytest.approx(20.0)}
 

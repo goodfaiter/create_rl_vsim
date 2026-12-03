@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "optimal_morphology_rl"
+name = "create_rl_vsim"
 version = "0.1.0"
 authors = [{ name = "Valentin Yuryev", email = "valentin.yuryev@gmail.com" }]
 maintainers = [
@@ -11,30 +11,32 @@ maintainers = [
 ]
 description = "RL to find optimal morphology"
 readme = "README.md"
-requires-python = "==3.11.*"
+requires-python = "==3.12.*"
 dependencies = [
+    "create_rl",
     "torch",
     "pyyaml",
     "omegaconf",
     "numpy",
     "time_series_buffer",
     "vlearn_train",
-    "optimal_morphology_rl_assets",
+    "create_rl_assets",
 ]
 
 [project.optional-dependencies]
 test = ["pytest>=8.0"]
 
-[project.scripts]
-omrl = "optimal_morphology_rl.runners.modular_runner:main"
+[project.entry-points."create_rl.backends"]
+vsim = "create_rl_vsim.backend:BACKEND"
 
 [tool.uv.sources]
+create_rl = { workspace = true, editable = true }
 vlearn_train = { workspace = true, editable = true }
-optimal_morphology_rl_assets = { workspace = true, editable = true }
+create_rl_assets = { workspace = true, editable = true }
 time_series_buffer = { git = "https://github.com/goodfaiter/time_series_buffer.git", branch = "main" }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/optimal_morphology_rl"]
+packages = ["src/create_rl_vsim"]
 
 [tool.ruff]
 line-length = 140

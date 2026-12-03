@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import torch
 
-from optimal_morphology_rl.modules.goal_pose_module import GoalPoseModule, z_axis_quaternions
+from create_rl_vsim.modules.goal_pose_module import GoalPoseModule, z_axis_quaternions
 
 
 def test_cycle_goes_through_the_table_in_order() -> None:

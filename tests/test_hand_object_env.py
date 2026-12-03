@@ -9,10 +9,10 @@ import pytest
 import torch
 import vlearn as v
 
-from optimal_morphology_rl.envs.hand_envs.hand_object_env import HandObjectEnvironmentGpu
+from create_rl_vsim.envs.hand_envs.hand_object_env import HandObjectEnvironmentGpu
 
 
-VSIM_PATH = "/workspace/optimal_morphology_rl/tests/vsim/claw_3.vsim"
+VSIM_PATH = "/workspace/create_rl_vsim/tests/vsim/claw_3.vsim"
 
 
 def _make_env(max_episode_length: int = 10):

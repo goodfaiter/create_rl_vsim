@@ -6,8 +6,8 @@ import pytest
 import torch
 import vlearn as v
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.randomize_spool_module import RandomizeSpoolModule
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.randomize_spool_module import RandomizeSpoolModule
 
 NUM_DOFS = 5
 SLIDER_DOFS = [3, 4]

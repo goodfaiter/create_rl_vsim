@@ -5,12 +5,12 @@ import math
 import pytest
 import torch
 
-import optimal_morphology_rl.modules.create_kinematic_sensor_module as kinematic_module
-from optimal_morphology_rl.modules.create_kinematic_sensor_module import CreateKinematicSensorModule
-from optimal_morphology_rl.modules.observations.goal_finger_tip_observation import (
+import create_rl_vsim.modules.create_kinematic_sensor_module as kinematic_module
+from create_rl_vsim.modules.create_kinematic_sensor_module import CreateKinematicSensorModule
+from create_rl_vsim.modules.observations.goal_finger_tip_observation import (
     GoalFingerTipObservation,
 )
-from optimal_morphology_rl.modules.rewards.goal_finger_tip_reward import GoalFingerTipReward
+from create_rl_vsim.modules.rewards.goal_finger_tip_reward import GoalFingerTipReward
 
 
 class _FakeContainer:
@@ -242,7 +242,7 @@ def test_find_kinematic_sensor_substring_lookup(monkeypatch) -> None:
     module = CreateKinematicSensorModule({})
     module.post_finalize(container)
 
-    from optimal_morphology_rl.modules.create_kinematic_sensor_module import find_kinematic_sensor
+    from create_rl_vsim.modules.create_kinematic_sensor_module import find_kinematic_sensor
 
     assert find_kinematic_sensor(container, "DP").name == "Pinky_DP"
     assert find_kinematic_sensor(container, "index").name == "Index_DP"
@@ -278,7 +278,7 @@ def test_module_post_finalize_kin_sensors_empty_without_reward_object(monkeypatc
 
 
 def test_reward_raises_when_fingertip_sensor_missing() -> None:
-    from optimal_morphology_rl.modules.rewards.goal_finger_tip_reward import GoalFingerTipReward
+    from create_rl_vsim.modules.rewards.goal_finger_tip_reward import GoalFingerTipReward
 
     container = _FakeContainer()
     env = _FakeEnv(container)
@@ -290,7 +290,7 @@ def test_reward_raises_when_fingertip_sensor_missing() -> None:
 
 def test_vsim_emits_fingertip_kinematic_sensor() -> None:
     """The emission end-to-end: urdf_to_vsim writes the kinematicSensor block."""
-    from optimal_morphology_rl_assets import urdf_to_vsim as u
+    from create_rl_assets import urdf_to_vsim as u
     from yourdfpy import URDF
 
     urdf = URDF.load(str(u.INPUT_URDF), build_scene_graph=False, load_meshes=False)

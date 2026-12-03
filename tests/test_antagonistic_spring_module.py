@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.modules.antagonistic_spring_module import AntagonisticSpring
-from optimal_morphology_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.antagonistic_spring_module import AntagonisticSpring
+from create_rl.modules.module_container import ModuleContainer
 
 
 class _FakeEnv:

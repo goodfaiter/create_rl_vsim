@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import torch
 from vlearn.torch_utils.torch_jit_utils import quat_rotate
 
-from optimal_morphology_rl.modules.goal_roll_schedule_module import GoalRollScheduleModule
+from create_rl_vsim.modules.goal_roll_schedule_module import GoalRollScheduleModule
 
 
 def test_rolls_every_period() -> None:

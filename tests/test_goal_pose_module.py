@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 import torch
 
-from optimal_morphology_rl.modules import goal_pose_module
-from optimal_morphology_rl.modules.goal_pose_module import GoalPoseModule, _rpy_to_quat
-from optimal_morphology_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules import goal_pose_module
+from create_rl_vsim.modules.goal_pose_module import GoalPoseModule, _rpy_to_quat
+from create_rl.modules.module_container import ModuleContainer
 
 RANGES = {"x": [0.0, 0.1], "y": [0.2, 0.2], "z": [0.3, 0.34]}
 

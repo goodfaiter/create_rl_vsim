@@ -8,11 +8,11 @@ import pytest
 import torch
 import yaml
 
-from optimal_morphology_rl.algos.distill_agent import DistillAgent
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.observations.observation_manager_module import ObservationManagerModule
-from optimal_morphology_rl.runners.modular_runner import RunConfigObserver, add_teacher, is_student_run, plain_config, task_configs_raw
-from optimal_morphology_rl.utils.config import overlay_config
+from create_rl_pipeline.algos.distill_agent import DistillAgent
+from create_rl.modules.module_container import ModuleContainer
+from create_rl.modules.observations.observation_manager_module import ObservationManagerModule
+from create_rl_pipeline.runner import RunConfigObserver, add_teacher, is_student_run, plain_config, task_configs_raw
+from create_rl.utils.config import overlay_config
 
 TAU_F_MAX = torch.tensor([[0.01, 0.02], [0.03, 0.04]])
 
@@ -192,11 +192,11 @@ def test_overlay_config_merges_replaces_and_deletes() -> None:
 
 
 def test_adapt_force_student_examples_load() -> None:
-    from optimal_morphology_rl.runners.modular_runner import DEFAULT_TASK_ROOT, load_task_configs
+    from create_rl_pipeline.runner import load_task_configs
 
-    _, env, ppo = load_task_configs("adapt_force", DEFAULT_TASK_ROOT, context={"mode": "train"}, student=True)
-    _, _, teacher_ppo = load_task_configs("adapt_force", DEFAULT_TASK_ROOT, context={"mode": "train"})
-    _, teacher_env, _ = load_task_configs("adapt_force", DEFAULT_TASK_ROOT, context={"mode": "train"})
+    _, env, ppo = load_task_configs("adapt_force", None, context={"mode": "train"}, student=True)
+    _, _, teacher_ppo = load_task_configs("adapt_force", None, context={"mode": "train"})
+    _, teacher_env, _ = load_task_configs("adapt_force", None, context={"mode": "train"})
     # Everything env_student.yml doesn't name comes from env.yaml.
     assert {k: v for k, v in env.items() if k != "observation"} == {k: v for k, v in teacher_env.items() if k != "observation"}
     assert env["observation"]["num_hist"] == teacher_env["observation"]["num_hist"]

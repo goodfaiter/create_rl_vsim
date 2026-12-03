@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import torch
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.terminations.termination_manager_module import TerminationManagerModule
-from optimal_morphology_rl.modules.visualization import render_module
-from optimal_morphology_rl.modules.visualization.render_module import RenderModule
+from create_rl.modules.module_container import ModuleContainer
+from create_rl.modules.terminations.termination_manager_module import TerminationManagerModule
+from create_rl_vsim.modules.visualization import render_module
+from create_rl_vsim.modules.visualization.render_module import RenderModule
 
 
 class _FakeCheckbox:

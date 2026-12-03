@@ -6,10 +6,10 @@ import pytest
 import torch
 import vlearn as v
 
-from optimal_morphology_rl.modules import ModuleManager
+from create_rl_vsim.modules import ModuleManager
 
 
-VSIM_PATH = "/workspace/optimal_morphology_rl/tests/vsim/claw_3.vsim"
+VSIM_PATH = "/workspace/create_rl_vsim/tests/vsim/claw_3.vsim"
 
 
 @pytest.fixture(scope="module")

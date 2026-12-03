@@ -1,7 +1,7 @@
 import unittest
 from typing import Any
 
-from optimal_morphology_rl.modules import (
+from create_rl_vsim.modules import (
     BaseModule,
     ModuleContainer,
     ModuleManager,

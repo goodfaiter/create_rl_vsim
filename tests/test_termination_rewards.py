@@ -8,14 +8,14 @@ from typing import Any
 import pytest
 import torch
 
-from optimal_morphology_rl.envs.hand_cube.terminations.cube_success_termination import (
+from create_rl_vsim.envs.hand_cube.terminations.cube_success_termination import (
     CubeSuccessTermination,
 )
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.terminations.bounds_termination import (
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.terminations.bounds_termination import (
     BoundsTermination,
 )
-from optimal_morphology_rl.modules.terminations.drop_termination import DropTermination
+from create_rl_vsim.modules.terminations.drop_termination import DropTermination
 
 
 class _FakeKinematicSensor:

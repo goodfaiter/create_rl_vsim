@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.envs.adapt_force.force_goal import ForceGoalModule, ForceTrackingReward
+from create_rl_vsim.envs.adapt_force.force_goal import ForceGoalModule, ForceTrackingReward
 
 N = 256
 
@@ -78,7 +78,7 @@ def _force_env(force):
 
 
 def test_fingertip_force_without_noise_is_the_force() -> None:
-    from optimal_morphology_rl.envs.adapt_force.force_goal import FingertipForceObservation
+    from create_rl_vsim.envs.adapt_force.force_goal import FingertipForceObservation
 
     env, out = _force_env([0.0, 1.5]), torch.zeros(2, 1)
     module = FingertipForceObservation()

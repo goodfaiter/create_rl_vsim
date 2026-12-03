@@ -3,9 +3,9 @@
 import pytest
 import torch
 
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.visualization import interactive_slider_control_module
-from optimal_morphology_rl.modules.visualization.interactive_slider_control_module import (
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.visualization import interactive_slider_control_module
+from create_rl_vsim.modules.visualization.interactive_slider_control_module import (
     InteractiveSliderControlModule,
 )
 

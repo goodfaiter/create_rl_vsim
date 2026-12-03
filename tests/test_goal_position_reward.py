@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.modules.rewards import goal_position_reward as gpr
+from create_rl_vsim.modules.rewards import goal_position_reward as gpr
 
 
 def _env(object_pos: torch.Tensor, goal_pos: torch.Tensor):

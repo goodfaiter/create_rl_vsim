@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from optimal_morphology_rl.utils.live_plot import LivePlot
+from create_rl.utils.live_plot import LivePlot
 
 LAYOUT = {
     "title": "test",
@@ -36,7 +36,7 @@ def test_time_going_back_clears_the_history() -> None:
     import io
     import json
 
-    from optimal_morphology_rl.utils.live_plot import run_plotter
+    from create_rl.utils.live_plot import run_plotter
 
     values = {"cmd": [0.0, 0.0], "theta": [0.0, 0.0], "omega": [0.0, 0.0]}
     first = [[i * 0.01, values] for i in range(100)]  # 0 .. 0.99 s
@@ -51,8 +51,8 @@ def test_time_going_back_clears_the_history() -> None:
 def test_spool_plot_restarts_its_clock_when_the_plotted_env_resets() -> None:
     import torch
 
-    from optimal_morphology_rl.modules.module_container import ModuleContainer
-    from optimal_morphology_rl.modules.visualization.spool_plot_module import SpoolPlotModule
+    from create_rl.modules.module_container import ModuleContainer
+    from create_rl_vsim.modules.visualization.spool_plot_module import SpoolPlotModule
 
     module = SpoolPlotModule({"env": 1})
     module.plot = object()  # a running plot

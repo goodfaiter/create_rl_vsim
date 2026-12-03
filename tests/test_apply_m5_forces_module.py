@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from optimal_morphology_rl.modules.apply_control.apply_m5_forces_module import ApplyM5ForcesModule
-from optimal_morphology_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.apply_control.apply_m5_forces_module import ApplyM5ForcesModule
+from create_rl.modules.module_container import ModuleContainer
 
 R, J, DT = 0.005, 1.0e-3, 0.005  # pulley radius (m), J_eff (kg m^2), control step (s)
 

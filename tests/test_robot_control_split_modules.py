@@ -4,16 +4,16 @@ import pytest
 import torch
 import vlearn as v
 
-from optimal_morphology_rl.modules.apply_control import (
+from create_rl_vsim.modules.apply_control import (
     ApplyMotorForcesModule,
     ApplyRootForcesModule,
     ApplyRootVelocityModule,
     ApplyTendonForcesModule,
 )
-from optimal_morphology_rl.modules.gravity_compensation_module import GravityCompensationModule
-from optimal_morphology_rl.modules.module_container import ModuleContainer
-from optimal_morphology_rl.modules.randomize_robot_friction_module import RandomizeRobotFrictionModule
-from optimal_morphology_rl.modules.robot_control import (
+from create_rl_vsim.modules.gravity_compensation_module import GravityCompensationModule
+from create_rl.modules.module_container import ModuleContainer
+from create_rl_vsim.modules.randomize_robot_friction_module import RandomizeRobotFrictionModule
+from create_rl_vsim.modules.robot_control import (
     RobotControlFloatingHandModule,
     RobotControlMotorsModule,
     RobotControlTendonsModule,

@@ -1,0 +1,56 @@
+# Student env of 'crl adapt_cube_flip --mode distill' (with dagger.yml): only what differs from env.yaml, merged over it
+# (maps merge key by key, lists replace, null deletes). The run saves the merged result as its config/env.yaml.
+#
+# Only what the robot measures:
+# - servo torques: tau_e and tau_f need the tendon load (rl_controller.py on the Pi refuses them), so the student sees
+#   tau_inertia, tau_m and tau_f_max (the learned friction envelope), computed by the Pi from its own state;
+# - cube: the ArUco camera node (aruco_cube_node: /cube/object_state) gives the cube orientation and its velocities in the
+#   palm frame = the world frame here (its start pose, identity, is the sim's spawn orientation): rot, lin_vel, ang_vel;
+#   not its position (pos: the camera does not see the robot base);
+# - goal: its z axis (axis, from the goal topic) and axis_diff (goal axis - cube z axis, from the camera's orientation).
+# The teacher keeps its own observation (from the teacher run's config/env.yaml).
+# Observation noise (train only; nominal in play), the student only (the teacher's observation is the teacher run's):
+# - spool encoders: zero offset (rad), velocity lag (s) and bias (rad/s) per env and tendon on reset (as adapt_cube_rotate);
+# - servo torques: white noise per 20 Hz step (Nm; robot bag hand_moved_3: tau_f_max varies ~0.007 Nm per step, tau_m /
+#   tau_inertia up to ~0.05 Nm including the real motion);
+# - cube: the ArUco camera (the object_camera module below): 15 Hz frames held between them, 10 % lost (the robot trial
+#   tracked 87 %), 2 deg orientation noise, velocity noise; object_state / axis_diff with object_source: camera and
+#   tracking all see that one measurement, as on the robot.
+object_camera:
+  update_period: ${eval:'0.067 if mode == "train" else 0.0'}
+  dropout: ${eval:'0.1 if mode == "train" else 0.0'}
+  rot_std_deg: ${eval:'2.0 if mode == "train" else 0.0'}
+  lin_vel_std: ${eval:'0.02 if mode == "train" else 0.0'}
+  ang_vel_std: ${eval:'0.3 if mode == "train" else 0.0'}
+observation:
+  modules:
+    spool_state:
+      noise:
+        angle_offset_range: ${eval:'[-0.1, 0.1] if mode == "train" else [0.0, 0.0]'}
+        velocity_lag_range: ${eval:'[0.0, 0.02] if mode == "train" else [0.0, 0.0]'}
+        velocity_offset_range: ${eval:'[-0.2, 0.2] if mode == "train" else [0.0, 0.0]'}
+    spool_torques:
+      signals: ["tau_inertia", "tau_m", "tau_f_max"]
+      noise_std:
+        tau_inertia: ${eval:'0.02 if mode == "train" else 0.0'}
+        tau_m: ${eval:'0.02 if mode == "train" else 0.0'}
+        tau_f_max: ${eval:'0.005 if mode == "train" else 0.0'}
+    # Blind student (on purpose): no cube state. null deletes env.yaml's object_state (commenting it out here would
+    # keep the teacher's [pos, rot, lin_vel, ang_vel], noise-free).
+    # object_state: null
+    # object_state:
+    #   signals: [rot, lin_vel, ang_vel]
+    #   frame: world
+    #   object_source: camera
+    # goal_state:
+    #   signals: [axis] # axis_diff: goal z - cube z from the camera measurement (no object_state needed)
+    #   axis: z # the teacher's goal_state axis
+    #   frame: world
+    #   object_source: camera
+    # The turn still to go (env.yaml's axis_turn), from the camera measurement as on the robot; the Pi's rl_controller
+    # must support axis_turn before a robot trial.
+    axis_turn:
+      object_source: camera
+    # 1 while the camera sees the cube, 0 while not (object_state / axis_diff then hold the last measurement); on the
+    # robot from aruco_cube_node's /cube/tracking.
+    tracking: {}
