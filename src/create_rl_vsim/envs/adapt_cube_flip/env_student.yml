@@ -10,23 +10,29 @@
 # - goal: its z axis (axis, from the goal topic) and axis_diff (goal axis - cube z axis, from the camera's orientation).
 # The teacher keeps its own observation (from the teacher run's config/env.yaml).
 # Observation noise (train only; nominal in play), the student only (the teacher's observation is the teacher run's):
-# - spool encoders: zero offset (rad), velocity lag (s) and bias (rad/s) per env and tendon on reset (as adapt_cube_rotate);
+# - spool encoders: zero offset (rad), velocity lag (s) and bias (rad/s) per env and tendon on reset (as adapt_cube_rotate),
+#   plus white noise on the angle and velocity every step;
 # - servo torques: white noise per 20 Hz step (Nm; robot bag hand_moved_3: tau_f_max varies ~0.007 Nm per step, tau_m /
 #   tau_inertia up to ~0.05 Nm including the real motion);
 # - cube: the ArUco camera (the object_camera module below): 15 Hz frames held between them, 10 % lost (the robot trial
 #   tracked 87 %), 2 deg orientation noise, velocity noise; object_state / axis_diff with object_source: camera and
 #   tracking all see that one measurement, as on the robot.
 object_camera:
-  update_period: ${eval:'0.067 if mode == "train" else 0.0'}
+  update_period: ${eval:'[0.05, 0.2] if mode == "train" else 0.0'} # s; train: 5-20 Hz per env (rate uniform), redrawn on reset
   dropout: ${eval:'0.1 if mode == "train" else 0.0'}
   rot_std_deg: ${eval:'2.0 if mode == "train" else 0.0'}
   lin_vel_std: ${eval:'0.02 if mode == "train" else 0.0'}
   ang_vel_std: ${eval:'0.3 if mode == "train" else 0.0'}
 observation:
+  # The history frames from before the episode start are white noise (std, raw units) instead of the buffer's fill:
+  # the student learns to act whatever its history holds at the start (on the robot the policy's history starts at 0).
+  start_history_noise: ${eval:'0.5 if mode == "train" else 0.0'}
   modules:
     spool_state:
       noise:
+        angle_std: ${eval:'0.02 if mode == "train" else 0.0'}
         angle_offset_range: ${eval:'[-0.1, 0.1] if mode == "train" else [0.0, 0.0]'}
+        velocity_std: ${eval:'0.1 if mode == "train" else 0.0'}
         velocity_lag_range: ${eval:'[0.0, 0.02] if mode == "train" else [0.0, 0.0]'}
         velocity_offset_range: ${eval:'[-0.2, 0.2] if mode == "train" else [0.0, 0.0]'}
     spool_torques:

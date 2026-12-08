@@ -28,7 +28,8 @@ class ObjectCameraModule(BaseModule):
     the controller also builds axis_diff, and /cube/tracking).
 
     A frame is taken every ``update_period`` s (random phase per env; sample and hold between frames, so it lags up to
-    one period), each frame lost with probability ``dropout`` (the last one holds; never the first frame after a reset).
+    one period; ``[min, max]``: a period per env, redrawn on its reset with the frame rate 1 / period uniform between
+    1 / max and 1 / min), each frame lost with probability ``dropout`` (the last one holds; never the first frame after a reset).
     A frame is the true state (world frame = the camera node's palm frame) with a random rotation (Gaussian rotation
     vector, ``rot_std_deg`` per axis) applied to the orientation and Gaussian noise on the position (``pos_std``, m) and
     the velocities (``lin_vel_std``, m/s; ``ang_vel_std``, rad/s). All zero (the default): the true state every step.
@@ -41,7 +42,7 @@ class ObjectCameraModule(BaseModule):
     ``observation``. Config (top level)::
 
         object_camera:
-          update_period: 0.067  # s (15 Hz camera)
+          update_period: 0.067  # s (15 Hz camera); or [0.05, 0.2]: 5-20 Hz per env
           dropout: 0.1
           rot_std_deg: 2.0
           pos_std: 0.002
@@ -56,13 +57,17 @@ class ObjectCameraModule(BaseModule):
         unknown = sorted(k for k in set(self.config) - set(self.KEYS) if not str(k).startswith("_"))  # _name: the manager's
         if unknown:
             raise RuntimeError(f"object_camera has unknown keys {unknown}; expected any of {list(self.KEYS)}.")
-        self.noise = {k: float(self.config.get(k, 0.0)) for k in self.KEYS}
-        if self.noise["update_period"] < 0.0 or not 0.0 <= self.noise["dropout"] < 1.0:
-            raise RuntimeError("object_camera: update_period >= 0 and 0 <= dropout < 1 required.")
+        period = self.config.get("update_period", 0.0)
+        self.period_range = tuple(float(x) for x in period) if isinstance(period, (list, tuple)) else (float(period),) * 2
+        self.noise = {k: float(self.config.get(k, 0.0)) for k in self.KEYS if k != "update_period"}
+        lo, hi = self.period_range
+        if not 0.0 <= lo <= hi or (lo == 0.0 < hi) or not 0.0 <= self.noise["dropout"] < 1.0:
+            raise RuntimeError("object_camera: update_period >= 0 (a range: 0 < min <= max) and 0 <= dropout < 1 required.")
         self.dt = 0.0
-        # Per env (allocated on the first frame): the held measurement, the time to the next frame, whether the last
-        # frame was lost.
+        # Per env (allocated on the first frame): the held measurement, the frame period, the time to the next frame,
+        # whether the last frame was lost.
         self.held: dict[str, torch.Tensor] | None = None
+        self.period: torch.Tensor | None = None
         self.next_frame: torch.Tensor | None = None
         self.lost: torch.Tensor | None = None
 
@@ -76,7 +81,12 @@ class ObjectCameraModule(BaseModule):
         if reset_buf is None or not reset_buf.any():
             return
         self._frame(container, reset_buf, can_lose=False)
-        self.next_frame[reset_buf] = torch.rand(int(reset_buf.sum()), device=reset_buf.device) * self.noise["update_period"]
+        k = int(reset_buf.sum())
+        lo, hi = self.period_range
+        if hi > lo:  # frame rate uniform between 1 / hi and 1 / lo
+            rate = 1.0 / hi + torch.rand(k, device=reset_buf.device) * (1.0 / lo - 1.0 / hi)
+            self.period[reset_buf] = 1.0 / rate
+        self.next_frame[reset_buf] = torch.rand(k, device=reset_buf.device) * self.period[reset_buf]
 
     def step(self, container: ModuleContainer) -> None:
         if self.held is None:  # no reset yet: a first frame for every env
@@ -84,7 +94,7 @@ class ObjectCameraModule(BaseModule):
         due = self.next_frame <= 1e-9
         if due.any():
             self._frame(container, due, can_lose=True)
-            self.next_frame = torch.where(due, self.next_frame + self.noise["update_period"], self.next_frame)
+            self.next_frame = torch.where(due, self.next_frame + self.period, self.next_frame)
         self.next_frame -= self.dt
 
     def _frame(self, container: ModuleContainer, due: torch.Tensor | None, can_lose: bool) -> None:
@@ -100,6 +110,7 @@ class ObjectCameraModule(BaseModule):
         if self.held is None:
             self.held = {k: v.clone() for k, v in true.items()}
             self.next_frame = torch.zeros(num_envs, device=device)
+            self.period = torch.full((num_envs,), self.period_range[0], device=device)
             self.lost = torch.zeros(num_envs, dtype=torch.bool, device=device)
         if due is None:
             due = torch.ones(num_envs, dtype=torch.bool, device=device)
