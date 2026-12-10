@@ -47,6 +47,17 @@ def goal_in_env_frame(container: ModuleContainer) -> tuple[torch.Tensor, torch.T
     return world_pos, world_quat
 
 
+def advance_sequence(container: ModuleContainer, envs: torch.Tensor) -> None:
+    """The next goal of goal_pose's ``goal_order: sequence`` for the ``envs`` (bool mask): one entry further in the
+    goal_orientation list, after the last back to the first."""
+    table = container.get("goal_sequence_table")
+    index = container.get("goal_sequence_index")
+    if table is None or index is None:
+        raise RuntimeError("advance_sequence needs goal_pose 'goal_order: sequence' with a goal_orientation list.")
+    index[envs] = (index[envs] + 1) % len(table)
+    container.goal_orientation_in_goal_frame[envs] = table[index[envs]]
+
+
 def _frame_chain(vsim_path: str, frame: str, sim_links: list[str]) -> tuple[str, list[dict[str, list[float]]]]:
     """Resolve a robot-description link to its nearest simulated ancestor and the joint origins to it.
 
@@ -219,9 +230,12 @@ class _GoalType:
                                     # the opposite direction: 180 deg about z, for z about x), a goal
                                     # table like 'z_axes', e.g. [[1, 0, 0], [-1, 0, 0]] (+x / -x only; z_axes_no_flip
                                     # = [[0, 0, 1], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0]])
-        goal_order: random          # table orientations: random (uniform), cycle (in table order per env) or a
-                                    # signed world axis (+x, -x, +y, -y, +z, -z; x = +x): always the table entry that
-                                    # points the object's goal_axis there, e.g. ${eval:'"-x" if mode == "play" else "random"'}
+        goal_order: random          # table orientations: random (uniform), cycle (in table order per env),
+                                    # sequence (every episode starts at the first entry; goal_aligned_termination
+                                    # 'on_success: next_in_list' moves on to the next one, after the last back to the
+                                    # first: advance_sequence) or a signed world axis (+x, -x, +y, -y, +z, -z;
+                                    # x = +x): always the table entry that points the object's goal_axis there,
+                                    # e.g. ${eval:'"-x" if mode == "play" else "random"'}
         frame: Pinky_Abd            # optional, see below
 
     Goals are sampled in the goal frame and written as is to ``container.goal_position_in_goal_frame``
@@ -252,9 +266,9 @@ class _GoalType:
         # episode end's own restart).
         self.goal_order = str(config.get("goal_order", "random"))
         self.fixed_axis = _signed_axis(self.goal_order)
-        if self.goal_order not in ("random", "cycle") and self.fixed_axis is None:
-            raise ValueError(f"goal_pose 'goal_order' must be random, cycle or a signed axis (+x, -x, +y, -y, +z, -z), "
-                             f"got {self.goal_order!r}.")
+        if self.goal_order not in ("random", "cycle", "sequence") and self.fixed_axis is None:
+            raise ValueError(f"goal_pose 'goal_order' must be random, cycle, sequence or a signed axis (+x, -x, +y, -y, "
+                             f"+z, -z), got {self.goal_order!r}.")
         self._cycle_count: torch.Tensor | None = None
         self._cycle_fresh: torch.Tensor | None = None  # drawn and not stepped since: a redraw keeps the entry
 
@@ -325,6 +339,14 @@ class _GoalType:
             table = (self.axis_table if self.axis_table is not None else GOAL_TABLES[self.goal_orientation]()).to(mask.device)
             if self.fixed_axis is not None:
                 quat = _table_entry_for_axis(table, self.fixed_axis, str(self.goal_orientation), self.goal_axis).expand(num, 4)
+            elif self.goal_order == "sequence":
+                # Every episode from the first entry; the per-env index and the table live in the container, where
+                # advance_sequence (goal_aligned_termination 'on_success: next_in_list') moves on.
+                if container.get("goal_sequence_index") is None:
+                    container.goal_sequence_index = torch.zeros(mask.shape[0], dtype=torch.long, device=mask.device)
+                container.goal_sequence_table = table
+                container.goal_sequence_index[mask] = 0
+                quat = table[0].expand(num, 4)
             elif self.goal_order == "cycle":
                 if self._cycle_count is None:
                     self._cycle_count = torch.full((mask.shape[0],), -1, dtype=torch.long, device=mask.device)

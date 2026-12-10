@@ -11,9 +11,9 @@ from create_rl.modules.base_module import seconds_to_steps
 from create_rl_vsim.modules.create_kinematic_sensor_module import (
     find_kinematic_sensor,
 )
-from vlearn.torch_utils.torch_jit_utils import quat_conjugate, quat_mul
+from vlearn.torch_utils.torch_jit_utils import quat_mul
 
-from create_rl_vsim.modules.goal_pose_module import adjacent_face_quaternions, goal_in_env_frame
+from create_rl_vsim.modules.goal_pose_module import adjacent_face_quaternions, advance_sequence, goal_in_env_frame
 from create_rl.modules.module_container import ModuleContainer
 from create_rl_vsim.envs.adapt_cube_motor.adapt_cube_motor import AXES, axis_angle, orientation_angle
 from create_rl.modules.terminations.termination_base_module import (
@@ -37,20 +37,20 @@ class GoalAlignedTermination(TerminationBaseModule):
           hold_sec: 1.0       # seconds (converted to control steps)
           axis: z             # optional
           reward_scale: 100.0 # added once on success
-          on_success: terminate # or next_goal, pitch
+          on_success: terminate # or next_goal, next_in_list
 
     ``on_success: next_goal``: the episode goes on instead; the goal is turned +-90 deg about one of its own x / y
     axes (one roll onto an adjacent face, drawn uniformly) and the hold restarts, so one episode can chain several
     goals (each paying ``reward_scale``).
 
-    ``on_success: pitch``: the episode goes on and the goal is turned +90 deg about the environment frame's y axis
-    (pitch: the cube tips forward over the fingertips, x along the fingers): a goal z axis +z -> +x -> -z -> -x -> +z,
-    the hold restarting each time. The direction is fixed: from a first goal -x the next goal is +z (back up).
-    ``pitch_deg`` (default 90) sets the turn: -90 pitches the other way (the cube tips backward towards the wrist:
-    +z -> -x -> -z -> +x -> +z, so start from goal -x).
+    ``on_success: next_in_list``: the episode goes on and the goal moves to the next entry of goal_pose's
+    goal_orientation list (``goal_order: sequence``: every episode starts at the first entry; after the last entry
+    back to the first), the hold restarting each time. E.g. ``[[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]]``: the
+    cube's z axis to +x, then turned about the vertical +x -> +y -> -x -> -y -> +x ...; ``[[1, 0, 0], [0, 0, -1],
+    [-1, 0, 0], [0, 0, 1]]``: tipping forward over the fingertips.
 
     Logs ``success_rate``: the share of the last games_to_track ended episodes that ended aligned (terminate) or that
-    reached at least one goal (next_goal / pitch; then also ``goals_per_episode``, their mean number of goals reached),
+    reached at least one goal (next_goal / next_in_list; then also ``goals_per_episode``, their mean number of goals reached),
     see TerminationBaseModule.rate_name.
     """
 
@@ -64,14 +64,13 @@ class GoalAlignedTermination(TerminationBaseModule):
             raise ValueError(f"goal_aligned_termination 'axis' must be one of {list(AXES)}, got {self.axis!r}.")
         self.reward_scale = float(self.config.get("reward_scale", 100.0))
         self.on_success = self.config.get("on_success", "terminate")
-        if self.on_success not in ("terminate", "next_goal", "pitch"):
-            raise ValueError("goal_aligned_termination 'on_success' must be terminate, next_goal or pitch, got "
+        if self.on_success not in ("terminate", "next_goal", "next_in_list"):
+            raise ValueError("goal_aligned_termination 'on_success' must be terminate, next_goal or next_in_list, got "
                              f"{self.on_success!r}.")
-        self.pitch = math.radians(float(self.config.get("pitch_deg", 90.0)))
         self.hold_steps = 1
         self.aligned_steps: torch.Tensor | None = None
-        self.goals_reached: torch.Tensor | None = None  # next_goal / pitch: goals reached in the current episode
-        self._goal_counts: torch.Tensor | None = None  # next_goal / pitch: goals_reached of the last ended episodes
+        self.goals_reached: torch.Tensor | None = None  # next_goal / next_in_list: goals reached in the current episode
+        self._goal_counts: torch.Tensor | None = None  # next_goal / next_in_list: goals_reached of the last ended episodes
 
     def post_finalize(self, container: ModuleContainer) -> None:
         self.hold_steps = max(
@@ -106,12 +105,8 @@ class GoalAlignedTermination(TerminationBaseModule):
             return
         if success.any():
             goal = container.goal_orientation_in_goal_frame
-            if self.on_success == "pitch":
-                # pitch_deg (+90) about the env frame's y: q_env' = r q_env, in the goal frame q' = conj(f) r f q.
-                s, c = math.sin(self.pitch / 2), math.cos(self.pitch / 2)
-                r = torch.tensor([0.0, s, 0.0, c], device=goal.device).expand(int(success.sum()), 4)
-                f = container.goal_frame_quat[success]
-                goal[success] = quat_mul(quat_conjugate(f), quat_mul(r, quat_mul(f, goal[success])))
+            if self.on_success == "next_in_list":
+                advance_sequence(container, success)
             else:
                 # Next goal: one roll from the reached one, about the goal's own axes (works in any goal frame).
                 table = adjacent_face_quaternions().to(goal.device)
